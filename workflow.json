@@ -1,0 +1,487 @@
+{
+  "name": "Laboratory Report Automation",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "Lab test entry",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "patient_name"
+            },
+            {
+              "fieldLabel": "age"
+            },
+            {
+              "fieldLabel": "gender"
+            },
+            {
+              "fieldLabel": "phone_email"
+            },
+            {
+              "fieldLabel": "test_name"
+            },
+            {
+              "fieldLabel": "parameter"
+            },
+            {
+              "fieldLabel": "result_value"
+            },
+            {
+              "fieldLabel": "unit"
+            },
+            {
+              "fieldLabel": "sample_date"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.8,
+      "position": [
+        0,
+        0
+      ],
+      "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+      "name": "On form submission",
+      "webhookId": "81ef5ff6-b483-4059-a5c6-0c013cf6404f"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1ZVNQrh1ZvDvLx2AGywAncC9EMxYrqE_bqo29MICKwZs",
+          "mode": "list",
+          "cachedResultName": "LabFlow Lab Reports",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1ZVNQrh1ZvDvLx2AGywAncC9EMxYrqE_bqo29MICKwZs/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1172512336,
+          "mode": "list",
+          "cachedResultName": "Reference Ranges",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1ZVNQrh1ZvDvLx2AGywAncC9EMxYrqE_bqo29MICKwZs/edit#gid=1172512336"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        224,
+        0
+      ],
+      "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+      "name": "Get row(s) in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const f=$('On form submission').first().json;\nconst refs=$input.all().map(i=>i.json);\nconst norm=s=>String(s||'').trim().toLowerCase();\nlet r=refs.find(x=>norm(x.test_name)===norm(f.test_name)&&norm(x.parameter)===norm(f.parameter))||refs.find(x=>norm(x.parameter)===norm(f.parameter));\nconst defaults=[{test_name:'Glucose',parameter:'Fasting Glucose',unit:'mg/dL',normal_min:70,normal_max:100,critical_low:50,critical_high:400},{test_name:'HbA1c',parameter:'HbA1c',unit:'%',normal_min:0,normal_max:5.7,critical_low:'',critical_high:10},{test_name:'Lipid Profile',parameter:'Total Cholesterol',unit:'mg/dL',normal_min:0,normal_max:200,critical_low:'',critical_high:300},{test_name:'CBC',parameter:'Platelets',unit:'/uL',normal_min:150000,normal_max:450000,critical_low:50000,critical_high:1000000}];\nif(!r) r=defaults.find(x=>norm(x.test_name)===norm(f.test_name)&&norm(x.parameter)===norm(f.parameter));\nconst v=parseFloat(String(f.result_value).replace(/,/g,''));\nconst num=x=>x===''||x==null?null:parseFloat(x);\nlet flag='Unknown',interp='Reference range not found - please verify with the laboratory / doctor.';\nif(r&&!isNaN(v)){\n const lo=num(r.normal_min),hi=num(r.normal_max),cl=num(r.critical_low),ch=num(r.critical_high);\n if((cl!==null&&v<=cl)||(ch!==null&&v>=ch)){flag='Critical';interp='Critical value - urgent doctor review advised.';}\n else if(lo!==null&&v<lo){flag='Low';interp='Below normal range - doctor review advised.';}\n else if(hi!==null&&v>hi){flag='High';interp='Above normal range - doctor review advised.';}\n else{flag='Normal';interp='Within the stated reference range.';}\n}\nconst unit=f.unit||(r?r.unit:'');\nconst range=r?((r.normal_min??'')+' - '+(r.normal_max??'')+' '+(r.unit||unit)):'Not found';\nconst report_text=['Laboratory Report','Patient: '+(f.patient_name||''),'Age/Gender: '+(f.age||'')+' / '+(f.gender||''),'Sample date: '+(f.sample_date||''),'Test: '+(f.test_name||''),'Parameter: '+(f.parameter||''),'Result: '+(f.result_value||'')+' '+unit,'Reference range: '+range,'Flag: '+flag,'Interpretation: '+interp,'Note: This system flags results against stored reference ranges only and does not diagnose. Please consult your doctor.'].join('\\n');\nreturn [{json:{...f,report_text,flag,is_critical:flag==='Critical',patient_contact:f.phone_email,reference_range:range,interpretation:interp,unit}}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        0
+      ],
+      "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+              "leftValue": "={{ $json.is_critical }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        672,
+        0
+      ],
+      "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "sendTo": "your-email@example.com",
+        "subject": "=CRITICAL lab result: {{ $json.test_name }} {{ $json.parameter }}",
+        "message": "={{ $json.report_text }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.3,
+      "position": [
+        896,
+        -96
+      ],
+      "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+      "name": "Send a message",
+      "webhookId": "ef0a8022-eb3a-4825-a00d-752878ecdb84",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.phone_email }}",
+        "subject": "=Your lab report: {{ $json.test_name }}",
+        "message": "={{ $json.report_text }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.3,
+      "position": [
+        896,
+        96
+      ],
+      "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+      "name": "Send a message1",
+      "webhookId": "2f7c7853-a6b4-464b-89d3-27ba4765bfdb",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1ZVNQrh1ZvDvLx2AGywAncC9EMxYrqE_bqo29MICKwZs",
+          "mode": "list",
+          "cachedResultName": "LabFlow Lab Reports",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1ZVNQrh1ZvDvLx2AGywAncC9EMxYrqE_bqo29MICKwZs/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 559044046,
+          "mode": "list",
+          "cachedResultName": "Lab Log",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1ZVNQrh1ZvDvLx2AGywAncC9EMxYrqE_bqo29MICKwZs/edit#gid=559044046"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "patient_name": "={{ $('Code in JavaScript').first().json.patient_name }}",
+            "test_name": "={{ $('Code in JavaScript').first().json.test_name }}",
+            "parameter": "={{ $('Code in JavaScript').first().json.parameter }}",
+            "result_value": "={{ $('Code in JavaScript').first().json.result_value }}",
+            "flag": "={{ $('Code in JavaScript').first().json.flag }}",
+            "sample_date": "={{ $('Code in JavaScript').first().json.sample_date }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+              "displayName": "patient_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "test_name",
+              "displayName": "test_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "parameter",
+              "displayName": "parameter",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+              "displayName": "result_value",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "flag",
+              "displayName": "flag",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+              "displayName": "sample_date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1120,
+        -96
+      ],
+      "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+      "name": "Append row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1ZVNQrh1ZvDvLx2AGywAncC9EMxYrqE_bqo29MICKwZs",
+          "mode": "list",
+          "cachedResultName": "LabFlow Lab Reports",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1ZVNQrh1ZvDvLx2AGywAncC9EMxYrqE_bqo29MICKwZs/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 559044046,
+          "mode": "list",
+          "cachedResultName": "Lab Log",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1ZVNQrh1ZvDvLx2AGywAncC9EMxYrqE_bqo29MICKwZs/edit#gid=559044046"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "patient_name": "={{ $('Code in JavaScript').first().json.patient_name }}",
+            "test_name": "={{ $('Code in JavaScript').first().json.test_name }}",
+            "parameter": "={{ $('Code in JavaScript').first().json.parameter }}",
+            "result_value": "={{ $('Code in JavaScript').first().json.result_value }}",
+            "flag": "={{ $('Code in JavaScript').first().json.flag }}",
+            "sample_date": "={{ $('Code in JavaScript').first().json.sample_date }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+              "displayName": "patient_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "test_name",
+              "displayName": "test_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "parameter",
+              "displayName": "parameter",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+              "displayName": "result_value",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "flag",
+              "displayName": "flag",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+              "displayName": "sample_date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1120,
+        96
+      ],
+      "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+      "name": "Append row in sheet1",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "## Laboratory Report Automation\nStaff enter patient + result in form. System reads stored reference ranges, flags Low/Normal/High/Critical, generates report_text, emails critical alert to your-email@example.com or report to patient, and appends to lab reports log.\n\nReference sheet columns: test_name, parameter, unit, normal_min, normal_max, critical_low, critical_high, notes\nLog columns: patient_name, test_name, parameter, result_value, flag, sample_date\n\nExamples (verify with lab/doctor): Glucose fasting 70-100 mg/dL; HbA1c <5.7%; Hemoglobin male 13.5-17.5 g/dL, female 12-15.5; Platelets 150k-450k; Cholesterol total <200 mg/dL.\n\nDisclaimer: verify ranges with lab/doctor. System flags only, does not diagnose."
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        432,
+        32
+      ],
+      "typeVersion": 1,
+      "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+      "name": "Sticky Note"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "On form submission": {
+      "main": [
+        [
+          {
+            "node": "Get row(s) in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send a message1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a message": {
+      "main": [
+        [
+          {
+            "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a message1": {
+      "main": [
+        [
+          {
+            "node": "Append row in sheet1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "d9a5724b-3e1a-472f-a963-386d49dd8d02",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "4d9cabd9d2af1fb89a673e6f4e6b6d00796d8446c4dd7542c7fe8a2b8c2753e4"
+  },
+  "nodeGroups": [],
+  "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+  "tags": []
+}
